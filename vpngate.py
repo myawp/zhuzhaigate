@@ -1181,15 +1181,12 @@ def build_outputs(
 
 
 def build_nodes_text(data: dict[str, Any], edge_hosts: list[str], cfg: Config) -> str:
-    """生成订阅清单；每节点一行，入口用节点自身 ip:SSTP端口，不使用任何域名。
-
-    edge_hosts 参数保留仅为兼容调用方，不再参与入口分配。
-    Backup 2026-12-15: 原优选轮换逻辑为住宅/低延迟节点按 cfg.edge_per_node 生成多行，
-    从 edge_hosts 按 index 轮换挑选不同主机的入口，多行备注加 -线1/-线2 后缀，
-    且 edge_hosts 为空时抛 ConfigError。恢复时还原该段并去掉 ip 入口段即可。
-    """
+    """生成订阅清单；住宅与低延迟出口分配多条不同主机的活跃优选入口互为备份。"""
+    if not edge_hosts:
+        raise ConfigError("优选入口池为空，无法生成 nodes.txt")
     lines: list[str] = []
     seen_links: set[str] = set()
+    index = 0
     ordered = sorted(
         data["countries"].items(),
         key=lambda kv: (-int(kv[1].get("count") or 0), str(kv[1].get("code") or kv[0])),
@@ -1219,16 +1216,36 @@ def build_nodes_text(data: dict[str, Any], edge_hosts: list[str], cfg: Config) -
             if link in seen_links:
                 continue
             seen_links.add(link)
-            ip = str(node.get("ip") or "").strip()
-            if not ip:
-                continue
             kind_key = node.get("residential") if node.get("residential") in counters else "unknown"
             counters[kind_key] += 1
             kind = {"residential": "住宅", "datacenter": "机房", "unknown": "未知"}[kind_key]
-            host_part = f"[{ip}]" if ":" in ip and not ip.startswith("[") else ip
-            entry = f"{host_part}:{node['port']}"
-            remark = sanitize_remark(f"{name}-{kind}-{counters[kind_key]:02d}")
-            lines.append(f"{entry}#{remark}${link}")
+            latency = node.get("latency_ms")
+            is_fast = latency is not None and latency <= cfg.fast_latency_ms
+            copies = cfg.edge_per_node if (kind_key == "residential" or is_fast) else 1
+            copies = max(1, min(copies, len(edge_hosts)))
+            # 优先为同一节点挑选不同优选域名，避免 443/8443 重复绑定到同一个域名上
+            used_hosts: set[str] = set()
+            picked_entries: list[str] = []
+            scanned = 0
+            while len(picked_entries) < copies and scanned < len(edge_hosts):
+                candidate = edge_hosts[index % len(edge_hosts)]
+                index += 1
+                scanned += 1
+                cand_host, _ = split_host_port(candidate, 443)
+                if cand_host not in used_hosts:
+                    used_hosts.add(cand_host)
+                    picked_entries.append(candidate)
+            fallback_scanned = 0
+            while len(picked_entries) < copies and fallback_scanned < len(edge_hosts):
+                candidate = edge_hosts[index % len(edge_hosts)]
+                index += 1
+                fallback_scanned += 1
+                if candidate not in picked_entries:
+                    picked_entries.append(candidate)
+            for line_idx, entry in enumerate(picked_entries, start=1):
+                suffix = f"-线{line_idx}" if len(picked_entries) > 1 else ""
+                remark = sanitize_remark(f"{name}-{kind}-{counters[kind_key]:02d}{suffix}")
+                lines.append(f"{entry}#{remark}${link}")
     return "\n".join(lines) + ("\n" if lines else "")
 
 
