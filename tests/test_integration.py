@@ -133,7 +133,7 @@ def test_main_generates_all_artifacts(server, monkeypatch, tmp_path):
 
     nodes_text = (tmp_path / "public" / "nodes.txt").read_text(encoding="utf-8")
     assert nodes_text.strip() == (
-        "203.0.113.9:443#日本-住宅-01$sstp://vpn:vpn@public-vpn-1.opengw.net:443"
+        "edge.example.com:443#日本-住宅-01$sstp://vpn:vpn@public-vpn-1.opengw.net:443"
     )
 
     html = (tmp_path / "public" / "index.html").read_text(encoding="utf-8")
@@ -171,7 +171,7 @@ def test_derive_nodes_url_uses_github_repository(monkeypatch):
     assert vpngate.derive_nodes_url() == "https://someone.github.io/gate/nodes.txt"
 
 
-def test_main_merges_multiple_mirrors_and_exports_own_ip_lines(server, monkeypatch, tmp_path):
+def test_main_merges_multiple_mirrors_and_exports_multi_edge(server, monkeypatch, tmp_path):
     tcp_dup = b64("proto tcp\nremote 203.0.113.9 443\n")
     tcp_new_csv = b64("proto tcp\nremote 203.0.113.20 443\n")
     tcp_new_json = b64("proto tcp\nremote 203.0.113.21 8443\n")
@@ -228,14 +228,13 @@ def test_main_merges_multiple_mirrors_and_exports_own_ip_lines(server, monkeypat
     # 203.0.113.9:443 去重后只保留 3 个独立节点
     assert data["stats"]["checked"] == 3
     assert data["stats"]["success"] == 3
-    assert data["stats"]["exported_nodes"] == 3
+    assert data["stats"]["exported_nodes"] == 6
     assert "2 mirrors" in data["source"]
 
     lines = (tmp_path / "public" / "nodes.txt").read_text(encoding="utf-8").strip().splitlines()
-    assert len(lines) == 3
-    assert lines[0].startswith("203.0.113.9:443#")
+    assert len(lines) == 6
     assert "public-vpn-1.opengw.net:443" in lines[0]
-    assert lines[1].startswith("203.0.113.20:443#")
-    assert "public-vpn-3.opengw.net:443" in lines[1]
-    assert lines[2].startswith("203.0.113.21:8443#")
-    assert "public-vpn-4.opengw.net:8443" in lines[2]
+    assert "public-vpn-1.opengw.net:443" in lines[1]
+    assert "public-vpn-3.opengw.net:443" in lines[2]
+    assert "public-vpn-3.opengw.net:443" in lines[3]
+    assert "public-vpn-4.opengw.net:8443" in lines[4]
