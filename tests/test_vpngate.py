@@ -259,17 +259,20 @@ def test_build_nodes_text_caps_and_formats():
 
 
 def test_build_nodes_text_sanitizes_remark_and_dedupes_links():
-    node = {"host": "a.opengw.net", "port": 443, "residential": "unknown", "latency_ms": 5}
-    data = {"countries": {"XX": {"code": "XX", "name": "Bad#Name$X", "nodes": [node, dict(node)]}}}
+    data = {"countries": {"XX": {"code": "XX", "name": "Bad#Name$X", "nodes": [
+        {"host": "a.opengw.net", "port": 443, "residential": "unknown", "latency_ms": 5},
+        {"host": "a.opengw.net", "port": 443, "residential": "unknown", "latency_ms": 5},
+    ]}}}
     cfg = make_config(edge_per_node=1)
     text = vpngate.build_nodes_text(data, ["edge.example.com:443"], cfg)
     lines = text.strip().splitlines()
     assert len(lines) == 1
+    assert "#" in lines[0]
     remark = lines[0].split("#", 1)[1].split("$", 1)[0]
     assert "#" not in remark and "$" not in remark
 
 
-def test_build_nodes_text_multi_edge_for_residential_and_fast_nodes():
+def test_build_nodes_text_multi_edge_for_residential_and_fast():
     data = {
         "countries": {
             "JP": {
