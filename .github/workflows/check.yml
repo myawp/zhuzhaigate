@@ -65,11 +65,7 @@ jobs:
           CHECK_TIMEOUT: ${{ github.event.inputs.timeout || '25' }}
           MAX_CHECK_NODES: ${{ github.event.inputs.max_nodes || '150' }}
           CHECK_RETRIES: '1'
-          # Backup 2026-12-15: before disabling preferred edge domains
-          # Previous EDGE_PER_NODE: '3'; EDGE_HOSTS/HOSTS_ENTRY/OPTIMAL_API/PROBE_EDGES were not set (built-in pool)
-          EDGE_HOSTS: 'cmliu.mwtmzm.dpdns.org:443'
-          EDGE_PER_NODE: '1'
-          PROBE_EDGES: 'false'
+          EDGE_PER_NODE: '3'
           MIN_SUCCESS_RATIO: '0'
         run: python vpngate.py
 
