@@ -1219,10 +1219,12 @@ def build_nodes_text(data: dict[str, Any], edge_hosts: list[str], cfg: Config) -
             kind_key = node.get("residential") if node.get("residential") in counters else "unknown"
             counters[kind_key] += 1
             kind = {"residential": "住宅", "datacenter": "机房", "unknown": "未知"}[kind_key]
+
             latency = node.get("latency_ms")
             is_fast = latency is not None and latency <= cfg.fast_latency_ms
             copies = cfg.edge_per_node if (kind_key == "residential" or is_fast) else 1
             copies = max(1, min(copies, len(edge_hosts)))
+
             # 优先为同一节点挑选不同优选域名，避免 443/8443 重复绑定到同一个域名上
             used_hosts: set[str] = set()
             picked_entries: list[str] = []
@@ -1235,6 +1237,7 @@ def build_nodes_text(data: dict[str, Any], edge_hosts: list[str], cfg: Config) -
                 if cand_host not in used_hosts:
                     used_hosts.add(cand_host)
                     picked_entries.append(candidate)
+
             fallback_scanned = 0
             while len(picked_entries) < copies and fallback_scanned < len(edge_hosts):
                 candidate = edge_hosts[index % len(edge_hosts)]
@@ -1242,6 +1245,7 @@ def build_nodes_text(data: dict[str, Any], edge_hosts: list[str], cfg: Config) -
                 fallback_scanned += 1
                 if candidate not in picked_entries:
                     picked_entries.append(candidate)
+
             for line_idx, entry in enumerate(picked_entries, start=1):
                 suffix = f"-线{line_idx}" if len(picked_entries) > 1 else ""
                 remark = sanitize_remark(f"{name}-{kind}-{counters[kind_key]:02d}{suffix}")
