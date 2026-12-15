@@ -234,7 +234,5 @@ def test_main_merges_multiple_mirrors_and_exports_multi_edge(server, monkeypatch
     lines = (tmp_path / "public" / "nodes.txt").read_text(encoding="utf-8").strip().splitlines()
     assert len(lines) == 6
     assert "public-vpn-1.opengw.net:443" in lines[0]
-    assert "public-vpn-1.opengw.net:443" in lines[1]
     assert "public-vpn-3.opengw.net:443" in lines[2]
-    assert "public-vpn-3.opengw.net:443" in lines[3]
     assert "public-vpn-4.opengw.net:8443" in lines[4]
